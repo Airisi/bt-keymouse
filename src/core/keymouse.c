@@ -8,16 +8,13 @@ Keys:
   ESC           = Stop server
 
 *********************************/
-
+#include "keymouse.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
-#include "btlib.h"
 
 int lecallback(int clientnode,int op,int cticn);
-int send_key(int key);
-int send_mouse(char x,char y,char but);
 void run_test_sequence(void);
 
 unsigned char reportmap[99] = {0x05,0x01,0x09,0x06,0xA1,0x01,0x85,0x01,0x05,0x07,0x19,0xE0,0x29,0xE7,0x15,0x00,
@@ -35,7 +32,7 @@ unsigned char pnpinfo[7] = {0x02,0x6B,0x1D,0x46,0x02,0x37,0x05};
 unsigned char protocolmode[1] = {0x01};
 unsigned char hidinfo[4] = {0x01,0x11,0x00,0x02};
 
-int main()
+int keymouse_init()
   {
   unsigned char uuid[2],randadd[6];
 
@@ -92,25 +89,25 @@ int main()
 
 int lecallback(int clientnode,int op,int cticn)
   {
-  if(op == LE_CONNECT)
-    {
-    printf("Connected OK. = = test, ESC = stop\n");
-    save_pair_info();
-    }
-
-  if(op == LE_KEYPRESS)
-    {
-    if(cticn == 61)  // '=' key
-      {
-      printf("Running test sequence...\n");
-      run_test_sequence();
-      }
-    else
-      send_key(cticn);
-    }
-
-  if(op == LE_DISCONNECT)
-    return(SERVER_EXIT);
+  // if(op == LE_CONNECT)
+  //   {
+  //   printf("Connected OK. = = test, ESC = stop\n");
+  //   save_pair_info();
+  //   }
+  //
+  // if(op == LE_KEYPRESS)
+  //   {
+  //   if(cticn == 61)  // '=' key
+  //     {
+  //     printf("Running test sequence...\n");
+  //     run_test_sequence();
+  //     }
+  //   else
+  //     send_key(cticn);
+  //   }
+  //
+  // if(op == LE_DISCONNECT)
+  //   return(SERVER_EXIT);
   return(SERVER_CONTINUE);
   }
 
@@ -298,3 +295,21 @@ int send_mouse(char x,char y,char but)
 
   return(1);
   }
+
+/*!
+ * mouse click with delay (press + release)
+ * interval_ms: 按下与抬起间隔
+ */
+int send_mouse_click(char x, char y, char but, int interval_ms)
+{
+  if (!send_mouse(x, y, but))
+    return 0;
+
+  if (interval_ms > 0)
+    usleep(interval_ms * 1000);
+
+  if (!send_mouse(0, 0, 0))
+    return 0;
+
+  return 1;
+}

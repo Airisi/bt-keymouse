@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "btlib.h"
+#include "../../btlib.h"
 
 // #define BTFWINDOWS
 // #define PICOSTACK
