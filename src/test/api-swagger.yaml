@@ -1,0 +1,246 @@
+swagger: "2.0"
+info:
+  title: Key Mouse API
+  description: KEY MOUSE API
+  version: "1.0.0"
+
+host: "192.168.1.11:8080"
+basePath: "/api/v1"
+
+schemes:
+  - http
+
+paths:
+  /system/time:
+    get:
+      summary: 获取设备时间
+      description: 获取当前设备 Unix 时间戳
+      produces:
+        - application/json
+      responses:
+        200:
+          description: 成功
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                example: 0
+              msg:
+                type: string
+                example: ok
+              data:
+                type: object
+                properties:
+                  timestamp:
+                    type: integer
+                    example: 1711860000
+        405:
+          description: 方法不支持
+        404:
+          description: 接口不存在
+
+    post:
+      summary: 设置设备时间
+      description: 设置系统 Unix 时间戳，需要管理员权限
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          description: 时间戳数据
+          required: true
+          schema:
+            type: object
+            properties:
+              timestamp:
+                type: integer
+                example: 1711860000
+      responses:
+        200:
+          description: 设置成功
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                example: 0
+              msg:
+                type: string
+                example: ok
+        400:
+          description: 参数错误
+        403:
+          description: 没有权限
+        404:
+          description: 接口不存在
+
+  /system/cpu:
+    get:
+      summary: 获取 CPU 信息
+      description: CPU 当前频率与负载
+      produces:
+        - application/json
+      responses:
+        200:
+          description: 成功
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                example: 0
+              msg:
+                type: string
+                example: ok
+              data:
+                type: object
+                properties:
+                  freq_mhz:
+                    type: number
+                    format: float
+                    example: 600.5
+                  load:
+                    type: number
+                    format: float
+                    example: 12.34
+        405:
+          description: 方法不支持
+        404:
+          description: 接口不存在
+
+  /system/temp:
+    get:
+      summary: 获取系统温度
+      description: 当前设备温度（摄氏度）
+      produces:
+        - application/json
+      responses:
+        200:
+          description: 成功
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                example: 0
+              msg:
+                type: string
+                example: ok
+              data:
+                type: object
+                properties:
+                  temperature:
+                    type: number
+                    format: float
+                    example: 45.2
+        405:
+          description: 方法不支持
+        404:
+          description: 接口不存在
+
+  /keymouse/key:
+    post:
+      summary: 键盘输入控制
+      description: 控制设备发送键盘按键或字符串
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            type: object
+            properties:
+              key:
+                type: string
+                description: 按键或字符串
+                example: "A"
+              mode:
+                type: string
+                description: single=单键, string=字符串
+                example: "single"
+      responses:
+        200:
+          description: 成功
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                example: 0
+              msg:
+                type: string
+                example: ok
+        400:
+          description: 参数错误
+        404:
+          description: 接口不存在
+
+
+  /keymouse/mouse:
+    post:
+      summary: 鼠标控制接口
+      description: 控制鼠标移动 / 点击 / 滚轮
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            type: object
+            properties:
+
+              action:
+                type: string
+                description: move/click/scroll
+                example: "click"
+
+              x:
+                type: integer
+                description: X轴偏移（move/click可用）
+                example: 10
+
+              y:
+                type: integer
+                description: Y轴偏移（move/click可用）
+                example: -5
+
+              button:
+                type: string
+                description: left/right/middle（click时有效）
+                example: "right"
+
+              interval_ms:
+                type: integer
+                description: 按下与释放间隔（click时有效）
+                example: 50
+
+              wheel:
+                type: integer
+                description: 滚轮值（scroll时有效）
+                example: 1
+
+      responses:
+        200:
+          description: 成功
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                example: 0
+              msg:
+                type: string
+                example: ok
+        400:
+          description: 参数错误
+        404:
+          description: 接口不存在
