@@ -194,19 +194,19 @@ key code = ASCII code of character (e.g a=97) OR one of the
 4 = Home     11 = Pound (^3) 20 = F7     28 = Right arrow
 5 = End      14 = F1         21 = F8     29 = Left arrow
 6 = PgUp     15 = F2         22 = F9     30 = Down arrow
-7 = PgDn     16 = F3         23 = F10    31 = Up arrow 
+7 = PgDn     16 = F3         23 = F10    31 = Up arrow
 
 ASCII codes                    'a' = 97               (valid range 32-126)
 CTRL add 128 (0x80)         CTRL a = 'a' + 128 = 225  (valid range 225-255)
 Left ALT add 256 (0x100)     ALT a = 'a' + 256 = 353  (valid range 257-382)
 Right ALT add 384 (0x180)  AltGr a = 'a' + 384 = 481  (valid range 481-516)
 
-SHIFT F1-F8 codes SHIFT F1 = 471  (valid range 471-478) 
+SHIFT F1-F8 codes SHIFT F1 = 471  (valid range 471-478)
 
-Note CTRL i = same as Tab  CTRL m = same as Enter  
+Note CTRL i = same as Tab  CTRL m = same as Enter
 Some ALT keys generate ASCII codes
 
-To send k: send_key('k')  
+To send k: send_key('k')
 To send F1: send_key(14)
 To send CTRL b:  send_key(226) same as send_key('b' | 0x80)
 To send AltGr t: send_key(500) same as send_key('t' | 0x180)
@@ -217,45 +217,45 @@ keys_to_callback() section in documentation
 Modifier bits, hex values:
 01=Left CTL  02=Left Shift  04=Left Alt  08=Left GUI
 10=Right CTL 20=Right Shift 40=Right Alt 80=Right GUI
- 
+
 **************************************/
-
-int send_key(int key)
-  {
-  int n,hidcode;
-  unsigned char buf[8];
-  static int reportindex = -1;
-
-  // convert btferret code (key) to HID code  
-  hidcode = hid_key_code(key);
-  if(hidcode == 0)
-    return(0);
-
-  if(reportindex < 0)
-    {  // look up Report1 index
-    buf[0] = 0x2A;
-    buf[1] = 0x4D;
-    reportindex = find_ctic_index(localnode(),UUID_2,buf);
-    if(reportindex < 0)
-      {
-      printf("Failed to find Report characteristic\n");
-      return(0);
-      }
-    }     
- 
-  for(n = 0 ; n < 8 ; ++n)
-    buf[n] = 0;
-        
-  // send key press to Report1
-  buf[0] = (hidcode >> 8) & 0xFF;  // modifier
-  buf[2] = hidcode & 0xFF;         // key code
-  write_ctic(localnode(),reportindex,buf,0);
-  // send no key pressed - all zero
-  buf[0] = 0;
-  buf[2] = 0;
-  write_ctic(localnode(),reportindex,buf,0); 
-  return(1);
-  }
+//
+//int send_key(int key)
+//  {
+//  int n,hidcode;
+//  unsigned char buf[8];
+//  static int reportindex = -1;
+//
+//  // convert btferret code (key) to HID code
+//  hidcode = hid_key_code(key);
+//  if(hidcode == 0)
+//    return(0);
+//
+//  if(reportindex < 0)
+//    {  // look up Report1 index
+//    buf[0] = 0x2A;
+//    buf[1] = 0x4D;
+//    reportindex = find_ctic_index(localnode(),UUID_2,buf);
+//    if(reportindex < 0)
+//      {
+//      printf("Failed to find Report characteristic\n");
+//      return(0);
+//      }
+//    }
+//
+//  for(n = 0 ; n < 8 ; ++n)
+//    buf[n] = 0;
+//
+//  // send key press to Report1
+//  buf[0] = (hidcode >> 8) & 0xFF;  // modifier
+//  buf[2] = hidcode & 0xFF;         // key code
+//  write_ctic(localnode(),reportindex,buf,0);
+//  // send no key pressed - all zero
+//  buf[0] = 0;
+//  buf[2] = 0;
+//  write_ctic(localnode(),reportindex,buf,0);
+//  return(1);
+//  }
 
 /*********** SEND MOUSE *********
 x,y = mouse movement -127 to 127
@@ -263,16 +263,16 @@ x,y = mouse movement -127 to 127
 but  1 = Left button click
      2 = Right button click
      4 = Middle button click
-  
+
   For a single click these button presses are followed
-  by a buf[0]=0 send which indicates button up.      
+  by a buf[0]=0 send which indicates button up.
 ********************************/
 
 int send_mouse(char x,char y,char but)
   {
   unsigned char buf[3];
   static int reportindex = -1;
-  
+
   if(reportindex < 0)
     {  // look up Report 1 index
     buf[0] = 0x2A;
@@ -284,12 +284,12 @@ int send_mouse(char x,char y,char but)
       return(0);
       }
     ++reportindex;  // Mouse is Report 2
-    }     
- 
+    }
+
   buf[0] = but;
   buf[1] = x;
   buf[2] = y;
-        
+
   // send to Report2
   write_ctic(localnode(),reportindex,buf,0);
 
@@ -312,4 +312,239 @@ int send_mouse_click(char x, char y, char but, int interval_ms)
     return 0;
 
   return 1;
+}
+
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+/* =========================================================
+ * HID Keyboard Report
+ *
+ * Byte0 : modifier
+ * Byte1 : reserved
+ * Byte2~7 : keycode (最多6键无冲)
+ * ========================================================= */
+
+static int keyboard_reportindex = -1;
+
+/* 当前键盘状态 */
+static unsigned char keyboard_report[8] = {0};
+
+/* =========================================================
+ * 初始化 keyboard report characteristic
+ * ========================================================= */
+static int ensure_keyboard_report(void)
+{
+    unsigned char buf[2];
+
+    if (keyboard_reportindex >= 0)
+        return 1;
+
+    /*
+     * 查找 Report1
+     * 0x2A4D = Report characteristic
+     */
+    buf[0] = 0x2A;
+    buf[1] = 0x4D;
+
+    keyboard_reportindex =
+            find_ctic_index(localnode(), UUID_2, buf);
+
+    if (keyboard_reportindex < 0)
+    {
+        printf("Failed to find keyboard report characteristic\n");
+        return 0;
+    }
+
+    return 1;
+}
+
+/* =========================================================
+ * 发送当前 keyboard report
+ * ========================================================= */
+static int flush_keyboard_report(void)
+{
+    if (!ensure_keyboard_report())
+        return 0;
+
+    write_ctic(localnode(),
+               keyboard_reportindex,
+               keyboard_report,
+               0);
+
+    return 1;
+}
+
+/* =========================================================
+ * 是否 modifier
+ *
+ * HID:
+ * E0 LeftCtrl
+ * E1 LeftShift
+ * E2 LeftAlt
+ * E3 LeftGUI
+ * E4 RightCtrl
+ * E5 RightShift
+ * E6 RightAlt
+ * E7 RightGUI
+ * ========================================================= */
+static int is_modifier(unsigned char keycode)
+{
+    return (keycode >= 0xE0 &&
+            keycode <= 0xE7);
+}
+
+/* =========================================================
+ * 清空全部按键
+ * ========================================================= */
+int release_all_keys(void)
+{
+    memset(keyboard_report, 0, sizeof(keyboard_report));
+
+    return flush_keyboard_report();
+}
+
+/* =========================================================
+ * 按下按键
+ * ========================================================= */
+int send_key_down(int key)
+{
+    int hidcode;
+
+    unsigned char modifier;
+    unsigned char keycode;
+
+    int i;
+
+    hidcode = hid_key_code(key);
+
+    if (hidcode == 0)
+    {
+        printf("Invalid key: %d\n", key);
+        return 0;
+    }
+
+    modifier = (hidcode >> 8) & 0xFF;
+    keycode  = hidcode & 0xFF;
+
+    /* ================= modifier ================= */
+    if (modifier)
+    {
+        keyboard_report[0] |= modifier;
+    }
+
+    /* ================= normal key ================= */
+    if (keycode)
+    {
+        /* 已存在 */
+        for (i = 2; i < 8; i++)
+        {
+            if (keyboard_report[i] == keycode)
+            {
+                return flush_keyboard_report();
+            }
+        }
+
+        /* 找空位 */
+        for (i = 2; i < 8; i++)
+        {
+            if (keyboard_report[i] == 0)
+            {
+                keyboard_report[i] = keycode;
+                return flush_keyboard_report();
+            }
+        }
+
+        /*
+         * HID 标准最多6键
+         * 超过则失败
+         */
+        printf("Keyboard report full\n");
+        return 0;
+    }
+
+    return flush_keyboard_report();
+}
+
+/* =========================================================
+ * 松开按键
+ * ========================================================= */
+int send_key_up(int key)
+{
+    int hidcode;
+
+    unsigned char modifier;
+    unsigned char keycode;
+
+    int i;
+
+    hidcode = hid_key_code(key);
+
+    if (hidcode == 0)
+    {
+        printf("Invalid key: %d\n", key);
+        return 0;
+    }
+
+    modifier = (hidcode >> 8) & 0xFF;
+    keycode  = hidcode & 0xFF;
+
+    /* ================= modifier ================= */
+    if (modifier)
+    {
+        keyboard_report[0] &= ~modifier;
+    }
+
+    /* ================= normal key ================= */
+    if (keycode)
+    {
+        for (i = 2; i < 8; i++)
+        {
+            if (keyboard_report[i] == keycode)
+            {
+                keyboard_report[i] = 0;
+            }
+        }
+    }
+
+    return flush_keyboard_report();
+}
+
+/* =========================================================
+ * 单击
+ * ========================================================= */
+int send_key(int key)
+{
+    if (!send_key_down(key))
+        return 0;
+
+    usleep(30000);
+
+    return send_key_up(key);
+}
+
+/* =========================================================
+ * 组合键
+ * ========================================================= */
+int send_key_combo(int modifier_key,
+                   int normal_key,
+                   int interval_ms)
+{
+    if (!send_key_down(modifier_key))
+        return 0;
+
+    if (!send_key_down(normal_key))
+    {
+        send_key_up(modifier_key);
+        return 0;
+    }
+
+    if (interval_ms > 0)
+        usleep(interval_ms * 1000);
+
+    send_key_up(normal_key);
+    send_key_up(modifier_key);
+
+    return 1;
 }

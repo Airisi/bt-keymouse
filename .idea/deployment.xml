@@ -2,10 +2,10 @@
 <project version="4">
   <component name="PublishConfigData" remoteFilesAllowedToDisappearOnAutoupload="false">
     <serverData>
-      <paths name="远程主机 (c0ab3f5d-d643-4a4e-a25e-5167b7fa5aff)">
+      <paths name="远程主机 (7733fbfb-6278-4c2a-82b7-7989ab2b9c1b)">
         <serverdata>
           <mappings>
-            <mapping deploy="/tmp/btferret" local="$PROJECT_DIR$" />
+            <mapping deploy="/tmp/tmp.kPtoQPZFi8/bt-keymouse" local="$PROJECT_DIR$" />
           </mappings>
           <excludedPaths>
             <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-debug" />

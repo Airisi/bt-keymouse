@@ -40,5 +40,5 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 add_custom_command(TARGET btferret POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${CMAKE_SOURCE_DIR}/src/core/keymouse.txt
-        $<TARGET_FILE_DIR:btferret>/src/core/keymouse.txt
+        $<TARGET_FILE_DIR:btferret>/keymouse.txt
 )
