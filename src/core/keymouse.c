@@ -13,6 +13,12 @@ Keys:
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include <pthread.h>
+
+static pthread_mutex_t keymouse_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void keymouse_lock(void)   { pthread_mutex_lock(&keymouse_mutex); }
+void keymouse_unlock(void) { pthread_mutex_unlock(&keymouse_mutex); }
 
 int lecallback(int clientnode,int op,int cticn);
 void run_test_sequence(void);
@@ -79,35 +85,33 @@ int keymouse_init()
 
   le_pair(localnode(),JUST_WORKS,0);
   set_flags(FAST_TIMER,FLAG_ON);
-  le_server(lecallback,20);
 
-  save_pair_info();
-  close_all();
+  for (;;)
+    {
+    le_server(lecallback,20);
+    save_pair_info();
+    printf("BLE disconnected, restarting server...\n");
+    sleep_ms(1000);
+    }
+
   return(1);
   }
 
 
 int lecallback(int clientnode,int op,int cticn)
   {
-  // if(op == LE_CONNECT)
-  //   {
-  //   printf("Connected OK. = = test, ESC = stop\n");
-  //   save_pair_info();
-  //   }
-  //
-  // if(op == LE_KEYPRESS)
-  //   {
-  //   if(cticn == 61)  // '=' key
-  //     {
-  //     printf("Running test sequence...\n");
-  //     run_test_sequence();
-  //     }
-  //   else
-  //     send_key(cticn);
-  //   }
-  //
-  // if(op == LE_DISCONNECT)
-  //   return(SERVER_EXIT);
+  if(op == LE_CONNECT)
+    {
+    printf("Connected OK.\n");
+    save_pair_info();
+    }
+
+  if(op == LE_DISCONNECT)
+    {
+    printf("Client disconnected.\n");
+    save_pair_info();
+    }
+
   return(SERVER_CONTINUE);
   }
 
@@ -290,7 +294,6 @@ int send_mouse(char x,char y,char but)
   buf[1] = x;
   buf[2] = y;
 
-  // send to Report2
   write_ctic(localnode(),reportindex,buf,0);
 
   return(1);
@@ -302,15 +305,24 @@ int send_mouse(char x,char y,char but)
  */
 int send_mouse_click(char x, char y, char but, int interval_ms)
 {
+  keymouse_lock();
+
   if (!send_mouse(x, y, but))
+    {
+    keymouse_unlock();
     return 0;
+    }
 
   if (interval_ms > 0)
     usleep(interval_ms * 1000);
 
   if (!send_mouse(0, 0, 0))
+    {
+    keymouse_unlock();
     return 0;
+    }
 
+  keymouse_unlock();
   return 1;
 }
 
@@ -400,9 +412,11 @@ static int is_modifier(unsigned char keycode)
  * ========================================================= */
 int release_all_keys(void)
 {
+    keymouse_lock();
     memset(keyboard_report, 0, sizeof(keyboard_report));
-
-    return flush_keyboard_report();
+    int ret = flush_keyboard_report();
+    keymouse_unlock();
+    return ret;
 }
 
 /* =========================================================
@@ -516,12 +530,18 @@ int send_key_up(int key)
  * ========================================================= */
 int send_key(int key)
 {
+    keymouse_lock();
     if (!send_key_down(key))
+        {
+        keymouse_unlock();
         return 0;
+        }
 
     usleep(30000);
 
-    return send_key_up(key);
+    int ret = send_key_up(key);
+    keymouse_unlock();
+    return ret;
 }
 
 /* =========================================================
@@ -531,12 +551,18 @@ int send_key_combo(int modifier_key,
                    int normal_key,
                    int interval_ms)
 {
+    keymouse_lock();
+
     if (!send_key_down(modifier_key))
+        {
+        keymouse_unlock();
         return 0;
+        }
 
     if (!send_key_down(normal_key))
     {
         send_key_up(modifier_key);
+        keymouse_unlock();
         return 0;
     }
 
@@ -546,5 +572,6 @@ int send_key_combo(int modifier_key,
     send_key_up(normal_key);
     send_key_up(modifier_key);
 
+    keymouse_unlock();
     return 1;
 }

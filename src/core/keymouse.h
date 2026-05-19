@@ -6,6 +6,7 @@
 #define BTFERRET_KEYMOUSE_H
 
 #include "btlib.h"
+#include <pthread.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -13,6 +14,8 @@ extern "C" {
 
     int keymouse_init();
 
+    void keymouse_lock(void);
+    void keymouse_unlock(void);
 
     /* =========================================================
      * 按下 / 松开 / 单击
